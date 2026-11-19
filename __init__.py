@@ -6,7 +6,7 @@ import threading
 from google import genai
 from google.genai import types
 
-API_KEY_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "apikey.txt")
+API_KEY_FILE = "apikey.txt"
 DEFAULT_MODEL = "gemini-3.5-flash-lite"
 
 SAFETY_CATEGORIES = [
@@ -84,8 +84,12 @@ MODELS = [
 _clients = {}
 
 
-def load_keys():
-    with open(API_KEY_FILE, encoding="utf-8") as f:
+def load_keys(path):
+    if not os.path.isabs(path):
+        path = os.path.join(os.path.dirname(os.path.abspath(__file__)), path)
+    if not os.path.isfile(path):
+        raise RuntimeError(f"API Key 文件不存在：{path}")
+    with open(path, encoding="utf-8") as f:
         return [line.strip() for line in f if line.strip()]
 
 
@@ -95,11 +99,11 @@ def get_client(key):
     return _clients[key]
 
 
-def generate(model, contents, config):
+def generate(key_file, model, contents, config):
     """后台线程读流，主线程每 200ms 检查一次 ComfyUI 中断，取消时立即退出。"""
     from comfy.model_management import throw_exception_if_processing_interrupted
 
-    keys = load_keys()
+    keys = load_keys(key_file)
     random.shuffle(keys)
     error = None
     for key in keys:
@@ -155,6 +159,7 @@ class GeminiPromptEnhance:
         return {
             "required": {
                 "model": (MODELS, {"default": DEFAULT_MODEL}),
+                "apikey_file": ("STRING", {"default": API_KEY_FILE, "multiline": False}),
                 "seed": ("INT", {"default": 42, "min": 0, "max": 2 ** 31 - 1}),
                 "thinking": ("BOOLEAN", {"default": True}),
                 "temperature": ("FLOAT", {"default": 1.0, "min": 0.0, "max": 2.0, "step": 0.05}),
@@ -172,7 +177,7 @@ class GeminiPromptEnhance:
     FUNCTION = "run"
     CATEGORY = "Gemini"
 
-    def run(self, text, model, seed, thinking, temperature, top_p, top_k,
+    def run(self, text, model, apikey_file, seed, thinking, temperature, top_p, top_k,
             max_output_tokens, placeholder, prompt):
         contents = prompt.replace(placeholder, text)
         config = types.GenerateContentConfig(
@@ -186,7 +191,7 @@ class GeminiPromptEnhance:
             thinking_config=types.ThinkingConfig(
                 thinking_level="high" if thinking else "minimal"),
         )
-        out, last = generate(model, contents, config)
+        out, last = generate(apikey_file, model, contents, config)
         if not out.strip():
             reason = last.candidates[0].finish_reason if last and last.candidates else "无响应"
             raise RuntimeError(f"Gemini 返回空内容，finish_reason={reason}")
