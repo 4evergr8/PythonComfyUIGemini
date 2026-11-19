@@ -79,6 +79,7 @@ Python 模块不会热更新，改完文件必须完全退出进程再启动。
 | 参数 | 类型 | 默认值 | 说明 |
 |---|---|---|---|
 | `model` | 下拉 | `gemini-3.5-flash-lite` | 使用的模型，见下方列表 |
+| `apikey_file` | STRING | `apikey.txt` | Key 文件路径，支持相对路径（相对节点目录）和绝对路径 |
 | `seed` | INT | `42` | 0 ~ 2147483647，控制输出可复现性 |
 | `thinking` | BOOLEAN | `True` | 开启为 `high`，关闭为 `minimal`。指令复杂时建议开启 |
 | `temperature` | FLOAT | `1.0` | 0 ~ 2，越高越发散 |
